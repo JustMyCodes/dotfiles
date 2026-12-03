@@ -3,7 +3,7 @@
 # =====================================================================
 # - Com .nvmrc no diretório atual: usa a versão indicada nele.
 # - Em projeto Node sem .nvmrc: volta para a versão default do nvm.
-# Deve ser carregado depois do nvm.sh no ~/.bashrc.
+# Pode ser carregado antes do nvm.sh: o nvm só é procurado a cada prompt.
 
 __nvm_auto() {
     # Só age quando o diretório muda (nvm use é lento)

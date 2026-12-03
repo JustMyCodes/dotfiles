@@ -41,6 +41,19 @@ fi
 
 > Ajuste o caminho conforme o destino do symlink criado pelo stow.
 
+**Opção: carregar todos os arquivos com um loop.** Em vez de um bloco por arquivo (este e o do [Node](#troca-automática-da-versão-do-node-opcional)), adicione ao `~/.bashrc`, no lugar desses blocos e **antes** do trecho do Debian que põe o título do xterm no `PS1` (`case "$TERM" in xterm*...`):
+
+```bash
+# Configurações do bash vindas dos dotfiles (prompt, nvm-auto, ia...)
+for f in "$HOME"/.config/bash/*.sh; do
+    [ -r "$f" ] && . "$f"
+done
+unset f
+```
+
+> Assim, novos arquivos em `~/.config/bash/` são carregados sem editar o `.bashrc`, inclusive os que outros repositórios colocam ali via stow (ex.: `ia.sh`). Todo `.sh` da pasta roda a cada terminal aberto, em ordem alfabética; se um arquivo depender de outro, use prefixos (`10-prompt.sh`, `20-nvm-auto.sh`).
+> Remova os blocos individuais desses arquivos: com eles e o loop, o `prompt.sh` roda duas vezes e o cabeçalho aparece duplicado.
+
 **3. Recarregue:**
 
 ```bash
@@ -56,7 +69,7 @@ O `nvm-auto.sh` troca a versão do Node ao entrar num diretório:
 
 Requer o [nvm](https://github.com/nvm-sh/nvm) instalado.
 
-**1. Adicione** ao `~/.bashrc`, **depois** do bloco que carrega o `nvm.sh`:
+**1. Adicione** ao `~/.bashrc`, em qualquer ponto (dispensável se você usa a [opção do loop](#ajustes-no-bashrc)):
 
 ```bash
 # Troca automática da versão do Node
@@ -75,7 +88,7 @@ source ~/.bashrc
 cd /caminho/de/um/projeto/com/nvmrc && node -v
 ```
 
-> A verificação roda via `PROMPT_COMMAND`, antes de cada prompt, e só chama o `nvm` quando o diretório muda. Por isso cobre `cd`, `pushd`, `popd` e `autocd`.
+> A verificação roda via `PROMPT_COMMAND`, antes de cada prompt, e só chama o `nvm` quando o diretório muda. Por isso cobre `cd`, `pushd`, `popd` e `autocd`, e o arquivo pode ser carregado antes do `nvm.sh`: o `nvm` só é procurado no primeiro prompt, com o `.bashrc` já carregado.
 > O `.nvmrc` só é procurado no diretório atual. Em subdiretórios do projeto (ex.: `src/`), vale a regra do `package.json`/`node_modules`, se houver.
 
 ## Uso como root
