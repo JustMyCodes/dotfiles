@@ -15,7 +15,9 @@ fi
 if [ "$ORIGEM_MENSAGEM" = "message" ] || [ "$ORIGEM_MENSAGEM" = "template" ]; then
 
     BRANCH=$(git symbolic-ref --short -q HEAD)
-    NUMERO=$(echo "$BRANCH" | grep -oE '[0-9]+' | head -1)
+    # Só aceita o número como campo inteiro do nome (entre início/fim, "/", "-" ou "_"),
+    # para não pegar dígitos de sufixos como "56066e" ou de "v2"
+    NUMERO=$(echo "$BRANCH" | grep -oE '(^|[/_-])[0-9]+([/_-]|$)' | head -1 | tr -dc '0-9')
     [ -n "$NUMERO" ] || exit 0
 
     TEMPORARIO="$ARQUIVO_MENSAGEM.issue"

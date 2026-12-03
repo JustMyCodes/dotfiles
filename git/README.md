@@ -8,6 +8,8 @@ o preenchimento de commits com o número de referência da issue.
 
 O nome da *branch* precisa conter o número da issue, já que é dali que o número é extraído.
 
+O número precisa ser um campo inteiro do nome: no início ou depois de `/`, `-` ou `_`, e no fim ou antes de um desses separadores. Assim, `124-descricao`, `feature-124-descricao` e `feature/124-descricao` geram `#124`, mas os dígitos de `v2-refactor` ou de `adoring-mendeleev-56066e` (branch de worktree) são ignorados. Vale o primeiro número que atender a essa regra.
+
 Sem número no nome da branch, o commit segue normalmente, só que sem a referência automática.
 
 ### Estrutura
