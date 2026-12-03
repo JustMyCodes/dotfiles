@@ -47,6 +47,37 @@ fi
 source ~/.bashrc
 ```
 
+## Troca automática da versão do Node (opcional)
+
+O `nvm-auto.sh` troca a versão do Node ao entrar num diretório:
+
+- com `.nvmrc` no diretório: `nvm use` (versão do arquivo);
+- sem `.nvmrc`, mas com `package.json`, `index.js`, `index.ts` ou `node_modules/`: `nvm use default`.
+
+Requer o [nvm](https://github.com/nvm-sh/nvm) instalado.
+
+**1. Adicione** ao `~/.bashrc`, **depois** do bloco que carrega o `nvm.sh`:
+
+```bash
+# Troca automática da versão do Node
+if [ -f "$HOME/.config/bash/nvm-auto.sh" ]; then
+    . "$HOME/.config/bash/nvm-auto.sh"
+fi
+```
+
+**2. Recarregue** e teste:
+
+```bash
+source ~/.bashrc
+```
+
+```bash
+cd /caminho/de/um/projeto/com/nvmrc && node -v
+```
+
+> A verificação roda via `PROMPT_COMMAND`, antes de cada prompt, e só chama o `nvm` quando o diretório muda. Por isso cobre `cd`, `pushd`, `popd` e `autocd`.
+> O `.nvmrc` só é procurado no diretório atual. Em subdiretórios do projeto (ex.: `src/`), vale a regra do `package.json`/`node_modules`, se houver.
+
 ## Uso como root
 
 O root possui `.bashrc` próprio e não herda a configuração do usuário.
