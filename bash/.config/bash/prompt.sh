@@ -23,8 +23,8 @@ clear() {
     __print_header
 }
 
-# Ctrl+L executa 'clear'
-bind '"\C-l": "\C-a\C-k clear\C-m\C-y"' 2>/dev/null
+# Ctrl+L executa clear; o espaco extra evita bell/yank antigo com linha vazia
+bind '"\C-l": "\C-e \C-a\C-k clear\C-m\C-y\C-h"' 2>/dev/null
 
 
 # Carrega a função __git_ps1 (se existir)
