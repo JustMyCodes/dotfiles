@@ -1,63 +1,23 @@
 ## Git
 Just My Git Configuration
 
-Inicialmente essa configuração tem como finalidade apenas automatizar 
-o preenchimento de commits com o número de referência da issue.
-
-### Pré-requisito para o hook funcionar
-
-O nome da *branch* precisa conter o número da issue, já que é dali que o número é extraído.
-
-O número precisa ser um campo inteiro do nome: no início ou depois de `/`, `-` ou `_`, e no fim ou antes de um desses separadores. Assim, `124-descricao`, `feature-124-descricao` e `feature/124-descricao` geram `#124`, mas os dígitos de `v2-refactor` ou de `adoring-mendeleev-56066e` (branch de worktree) são ignorados. Vale o primeiro número que atender a essa regra.
-
-Sem número no nome da branch, o commit segue normalmente, só que sem a referência automática.
+Checagens antes do commit e identidade por repositório.
 
 ### Estrutura
 
 Configuração centralizada em `~/.config/git/`:
 ```
 ~/.config/git/
-├── gitmessage.txt   # template padrão de mensagem de commit (Conventional Commits)
-└── hooks/
-    └── prepare-commit-msg   # prefixa o assunto com "#<NUMERO>" automaticamente
+├── hooks.gitconfig  # hooks definidos por configuração (ver "Checagens antes do commit")
+└── checks/
+    ├── lib.sh       # funções comuns às checagens
+    └── segredos.sh  # bloqueia commit com segredo no stage
 ```
-
-- **`gitmessage.txt`**: esqueleto de mensagem seguindo [Conventional Commits](https://www.conventionalcommits.org/),
-  com a lista de tipos (`feat`, `fix`, `docs`...) comentada como referência.
-  Os comentários usam `;`, porque o assunto começa com `#` (ver abaixo).
-
-- **`hooks/prepare-commit-msg`**: script executado automaticamente antes de
-  finalizar o commit. Ele extrai o número do item de trabalho a partir do nome da
-  branch atual (ex.: `124-descricao-branch`) e coloca `#124` no início do
-  assunto: `#124 feat(git): descrição`. Se o assunto já começar com uma
-  issue (`#124`, `#200`...), nada é alterado.
 
 ### Configuração
 
 ```bash
 git config --global core.editor "nvim" # altere para seu editor preferido
-git config --global commit.template ~/.config/git/gitmessage.txt
-git config --global core.commentChar ";" # senão o "#<NUMERO>" do assunto vira comentário
-git config --global core.hooksPath ~/.config/git/hooks
-chmod +x ~/.config/git/hooks/prepare-commit-msg
-```
-### Uso
-
-#### `git commit`
-Quando você usar apenas `git commit`, o git vai abrir o arquivo `gitmessage.txt` no seu editor de texto padrão;
-- A primeira linha já vem com `#<NUMERO> `; complete com `<tipo>(<escopo>): <descrição>` e salve;
-
-**Obs**
-1. Os comentários (linhas iniciadas com `;`) são descartados automaticamente pelo git ao finalizar o commit — não é necessário apagá-los manualmente.
-2. Para abortar o commit, apague também a linha `#<NUMERO> ` e deixe só linhas em branco e comentários (linhas iniciadas com `;`).
-O git detecta que a mensagem final ficaria vazia e aborta automaticamente, em vez de commitar. Se a linha `#<NUMERO> ` ficar, o commit é criado só com ela.
-
-#### `git commit -m '<MESSAGE>'`
-Com a opção `-m`, o script coloca `#<NUMERO> ` antes de `<MESSAGE>` automaticamente. Nenhum editor será aberto.
-
-```bash
-git commit -m 'feat(git): prefixa o assunto com a issue'
-# na branch 124-descricao-branch, grava: #124 feat(git): prefixa o assunto com a issue
 ```
 
 > Para visualizar os metadados do commite mais recente e como ficou a mensagem completa use:
@@ -143,12 +103,67 @@ git config --show-origin user.email
 O comando mostra o email em vigor e o arquivo de onde ele veio. Depois do
 commit, `git log -1 --format='%an <%ae>'` mostra o que foi gravado.
 
+### Checagens antes do commit
+
+A partir do Git 2.54, um mesmo evento (`pre-commit`, `pre-push`...) pode ter
+vários hooks, cada um declarado na configuração. As checagens deste package
+ficam em `checks/` e são registradas em `hooks.gitconfig`. Elas convivem com o
+`core.hooksPath`: o git roda primeiro os hooks da configuração e depois o hook
+da pasta.
+
+Para ativar, inclua o arquivo no `~/.gitconfig`, **antes** de qualquer
+`includeIf` que acrescente hooks (o git roda os hooks na ordem em que lê a
+configuração):
+
+```ini
+[include]
+	path = ~/.config/git/hooks.gitconfig
+```
+
+Regra comum às checagens: ferramenta ausente ou erro do ambiente gera um aviso
+e o commit segue; checagem que rodou e encontrou problema bloqueia. O git roda
+todos os hooks do evento mesmo que um falhe e só depois aborta o commit.
+
+#### `segredos` (pre-commit)
+
+Olha só as linhas **adicionadas** no stage. Usa o
+[gitleaks](https://github.com/gitleaks/gitleaks) se estiver instalado
+(`go install github.com/zricethezav/gitleaks/v8@latest`); sem ele, ou se ele
+falhar, usa uma lista curta de padrões em shell (chave privada, tokens da AWS,
+GitHub, GitLab e Slack, JWT, URL com senha e senha entre aspas). Nenhum dos dois
+exibe o valor encontrado.
+
+Falso positivo: acrescente o comentário `gitleaks:allow` na linha. Para
+desligar a checagem num repositório:
+
+```bash
+git config --local hook.segredos.enabled false
+```
+
+#### Comandos úteis
+
+```bash
+git hook list --show-scope pre-commit   # hooks ativos no repo atual
+git hook run pre-commit                 # roda os hooks sem fazer commit
+```
+
+#### Testes
+
+Ficam em `tests/` (fora do `$HOME`, ver `.stow-local-ignore`) e usam um HOME e
+um gitconfig temporários, sem tocar na configuração da máquina:
+
+```bash
+bats ~/.dotfiles/git/tests
+shellcheck -x ~/.dotfiles/git/.config/git/checks/*.sh
+```
+
 ### Referencias
 
 - [GitHub Flow](https://githubflow.github.io/)
 - [Branchs - GitLab](https://docs.gitlab.com/user/project/repository/branches/#configure-default-pattern-for-branch-names-from-issues)
 - [Conventional Commits](https://www.conventionalcommits.org/)
 - [GitHooks](https://git-scm.com/docs/githooks)
+- [git hook](https://git-scm.com/docs/git-hook)
 - [Git Commit](https://git-scm.com/docs/git-commit)
 - [Git Config — Conditional includes](https://git-scm.com/docs/git-config#_conditional_includes)
 

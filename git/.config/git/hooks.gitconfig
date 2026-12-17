@@ -1,0 +1,15 @@
+# Hooks definidos por configuração (Git 2.54 ou mais novo).
+#
+# Não vale sozinho: precisa ser incluído pelo ~/.gitconfig, ANTES de qualquer
+# includeIf que acrescente hooks (o git roda os hooks na ordem em que lê a
+# config):
+#
+#   [include]
+#       path = ~/.config/git/hooks.gitconfig
+#
+# Conferir os hooks ativos num repo:  git hook list --show-scope pre-commit
+# Desligar um hook num repo:          git config --local hook.<nome>.enabled false
+
+[hook "segredos"]
+	event = pre-commit
+	command = ~/.config/git/checks/segredos.sh

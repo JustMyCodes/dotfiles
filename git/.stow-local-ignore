@@ -1,0 +1,21 @@
+# Este arquivo SUBSTITUI a lista padrão do Stow, então os nomes que já eram
+# ignorados por padrão (README, LICENSE, backups de editor) voltam aqui.
+#
+# Regex por linha. Com "/", casa o caminho a partir da raiz do package;
+# sem "/", casa o nome em qualquer nível.
+
+# Testes: ficam no repositório, não no $HOME.
+^/tests$
+
+# Metadados do package.
+^/README.*
+^/\.stow-local-ignore$
+
+# Padrões do Stow (restaurados).
+^/LICENSE.*
+^/COPYING$
+\.git$
+\.gitmodules$
+.+~$
+^#.*#$
+^\.#
