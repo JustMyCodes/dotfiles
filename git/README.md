@@ -1,24 +1,26 @@
 ## Git
 Just My Git Configuration
 
-Checagens antes do commit e identidade por repositório.
+Checagens antes do commit e do push e identidade por repositório.
 
 ### Estrutura
 
 Configuração centralizada em `~/.config/git/`:
 ```
 ~/.config/git/
-├── hooks.gitconfig       # hooks definidos por configuração (ver "Checagens antes do commit")
+├── hooks.gitconfig       # hooks definidos por configuração (ver "Checagens antes do commit e do push")
 └── checks/
     ├── lib.sh            # funções comuns às checagens
-    └── segredos.sh       # bloqueia commit com segredo no stage
+    ├── segredos.sh       # bloqueia commit com segredo no stage
+    └── segredos-push.sh  # bloqueia push de commit com segredo
 ```
 
 Testes no package, fora do `$HOME`:
 ```
 tests/
 ├── comum.bash           # HOME, gitconfig e segredos falsos temporários
-└── segredos.bats
+├── segredos.bats
+└── segredos-push.bats
 ```
 
 ### Configuração
@@ -110,7 +112,7 @@ git config --show-origin user.email
 O comando mostra o email em vigor e o arquivo de onde ele veio. Depois do
 commit, `git log -1 --format='%an <%ae>'` mostra o que foi gravado.
 
-### Checagens antes do commit
+### Checagens antes do commit e do push
 
 A partir do Git 2.54, um mesmo evento (`pre-commit`, `pre-push`...) pode ter
 vários hooks, cada um declarado na configuração. As checagens deste package
@@ -162,10 +164,54 @@ desligue a checagem só naquele repositório:
 git config --local hook.segredos.enabled false
 ```
 
+#### `segredos-push` (pre-push)
+
+O pre-commit pode ser pulado (`git commit --no-verify`, outra ferramenta que
+faz commits). Por isso o push varre de novo, **commit a commit**, tudo o que o
+remoto ainda não tem: os commits que não estão em nenhuma branch conhecida
+daquele remoto (`refs/remotes/<remoto>/*`) nem na ponta que está sendo
+atualizada. Usa o betterleaks (`betterleaks git`) com as mesmas opções do
+pre-commit; sem ele, ou se ele falhar, aplica a mesma lista de padrões em shell
+a cada commit. Apagar uma branch remota não é verificado.
+
+A mensagem de cada commit também é varrida, porque ela vai para o remoto
+(`--include=commit-messages`; o padrão do betterleaks só varre o conteúdo). O
+achado aparece como `(mensagem):<linha>`, com a linha contada dentro da
+mensagem. O pre-commit não vê a mensagem, que ainda não existe quando ele roda.
+
+```
+[segredos-push] ERRO  possível segredo nos commits a enviar
+    3b1e0d2 (mensagem):3   Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
+    9f4c556 cfg.js:1       Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
+
+hint: o segredo continua no histórico mesmo que um commit seguinte o remova: reescreva o commit indicado (ex.: git rebase -i)
+hint: se o segredo já foi exposto em algum lugar, revogue-o
+hint: falso positivo? desligue neste repo com 'git config hook.segredos-push.enabled false'
+```
+
+Remover o segredo num commit seguinte **não basta**: o commit antigo também
+seria enviado. É preciso reescrever o commit indicado e, se o segredo já saiu
+da máquina, revogá-lo.
+
+Limites:
+
+- Commits de merge não são varridos (seriam falso positivo com o que já está
+  no remoto). Um segredo escrito só na resolução de um conflito passa.
+- Num remoto novo, ou num push direto para uma URL (sem nome de remoto), não há
+  referência do que o remoto já tem: o histórico inteiro da branch é varrido.
+- Segredo ofuscado (string partida, base64) pode passar pelas duas checagens.
+
+Para desligar num repositório:
+
+```bash
+git config --local hook.segredos-push.enabled false
+```
+
 #### Comandos úteis
 
 ```bash
 git hook list --show-scope pre-commit   # hooks ativos no repo atual
+git hook list --show-scope pre-push
 git hook run pre-commit                 # roda os hooks sem fazer commit
 ```
 

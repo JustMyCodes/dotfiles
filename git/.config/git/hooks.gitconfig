@@ -13,3 +13,7 @@
 [hook "segredos"]
 	event = pre-commit
 	command = ~/.config/git/checks/segredos.sh
+
+[hook "segredos-push"]
+	event = pre-push
+	command = ~/.config/git/checks/segredos-push.sh
