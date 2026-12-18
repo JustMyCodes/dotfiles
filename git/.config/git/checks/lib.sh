@@ -7,6 +7,79 @@
 # Prefixo das mensagens: nome do script sem extensão (ex.: "segredos").
 CHECAGEM=$(basename "$0" .sh)
 
-aviso() { printf '[%s] aviso: %s\n' "$CHECAGEM" "$*" >&2; }
-erro()  { printf '[%s] ERRO: %s\n' "$CHECAGEM" "$*" >&2; }
+# Cores só quando a saída é um terminal e NO_COLOR não está definida
+# (https://no-color.org). Agentes de IA recebem o texto sem códigos.
+if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
+  C_ERRO=$'\e[1;31m' C_AVISO=$'\e[33m' C_FRACO=$'\e[2m' C_FORTE=$'\e[1m' C_FIM=$'\e[0m'
+else
+  C_ERRO='' C_AVISO='' C_FRACO='' C_FORTE='' C_FIM=''
+fi
+
+aviso() { printf '%s[%s]%s %saviso%s  %s\n' "$C_FRACO" "$CHECAGEM" "$C_FIM" "$C_AVISO" "$C_FIM" "$*" >&2; }
+erro()  { printf '%s[%s]%s %sERRO%s  %s\n' "$C_FRACO" "$CHECAGEM" "$C_FIM" "$C_ERRO" "$C_FIM" "$*" >&2; }
 tem()   { command -v "$1" >/dev/null 2>&1; }
+
+# Lista de achados. Lê do stdin linhas "arquivo<TAB>linha<TAB>motivo" e
+# imprime "arquivo:linha   motivo", alinhado e indentado.
+achados() {
+  awk -F'\t' -v forte="$C_FORTE" -v fim="$C_FIM" '
+    NF { local_[++n] = $1 ":" $2; motivo[n] = $3
+         if (length(local_[n]) > largura) largura = length(local_[n]) }
+    END { for (i = 1; i <= n; i++)
+            printf "    %s%s%s%*s   %s\n", forte, local_[i], fim,
+                   largura - length(local_[i]), "", motivo[i] }
+  ' >&2
+}
+
+# Dicas no estilo do git: uma linha em branco e cada argumento numa linha
+# "hint: ...". O prefixo usa a mesma cor amarela do git (color.advice.hint).
+dicas() {
+  printf '\n' >&2
+  local d
+  for d in "$@"; do
+    printf '%shint:%s %s\n' "$C_AVISO" "$C_FIM" "$d" >&2
+  done
+}
+
+# ─── Checagem de segredos em shell (fallback sem betterleaks) ────────
+
+# Trios: nome, caixa (c = exata, i = ignora maiúsculas) e regex (ERE do awk).
+# Sem barra invertida nas regex: o awk -v interpretaria os escapes.
+REGRAS=(
+  chave-privada c "BEGIN[A-Z ]*PRIVATE KEY"
+  aws-access-key c "(AKIA|ASIA)[0-9A-Z]{16}"
+  github-token c "(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})"
+  gitlab-token c "glpat-[A-Za-z0-9_-]{20,}"
+  slack-token c "xox[abprs]-[A-Za-z0-9-]{10,}"
+  jwt c "eyJ[A-Za-z0-9_-]{10,}[.]eyJ[A-Za-z0-9_-]{10,}[.]"
+  url-com-senha c "[A-Za-z][A-Za-z0-9+.-]*://[^/:@[:space:]]+:[^/@[:space:]]+@"
+  senha-literal i "(password|passwd|senha|secret|token|api_?key)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]]{8,}"
+)
+
+# Lê no stdin um diff gerado com -U0 e prefixos a/ e b/ e imprime as linhas
+# adicionadas como "arquivo<TAB>linha<TAB>conteúdo". Linhas removidas não
+# contam: tirar um segredo do código não deve bloquear.
+linhas_adicionadas() {
+  awk '
+    /^\+\+\+ / { arq = substr($0, 7); sub(/\t$/, "", arq); next }
+    /^@@ /     { split($3, a, ","); linha = substr(a[1], 2) + 0; next }
+    /^\+/      { print arq "\t" linha "\t" substr($0, 2); linha++ }
+  '
+}
+
+# Lê no stdin "arquivo<TAB>linha<TAB>conteúdo" e imprime, ordenado e sem
+# repetição, "arquivo<TAB>linha<TAB>regra" para cada linha que casa com REGRAS.
+varrer_regras() {
+  local entrada encontrados="" i
+  entrada=$(cat)
+  [ -n "$entrada" ] || return 0
+  for ((i = 0; i < ${#REGRAS[@]}; i += 3)); do
+    encontrados+=$(printf '%s\n' "$entrada" | awk -F'\t' \
+      -v nome="${REGRAS[i]}" -v caixa="${REGRAS[i+1]}" -v re="${REGRAS[i+2]}" '
+      {
+        texto = (caixa == "i") ? tolower($3) : $3
+        if (texto ~ re) print $1 "\t" $2 "\t" nome
+      }')$'\n'
+  done
+  printf '%s' "$encontrados" | sed '/^$/d' | sort -t$'\t' -k1,1 -k2,2n -u
+}

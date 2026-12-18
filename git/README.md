@@ -8,10 +8,17 @@ Checagens antes do commit e identidade por repositório.
 Configuração centralizada em `~/.config/git/`:
 ```
 ~/.config/git/
-├── hooks.gitconfig  # hooks definidos por configuração (ver "Checagens antes do commit")
+├── hooks.gitconfig       # hooks definidos por configuração (ver "Checagens antes do commit")
 └── checks/
-    ├── lib.sh       # funções comuns às checagens
-    └── segredos.sh  # bloqueia commit com segredo no stage
+    ├── lib.sh            # funções comuns às checagens
+    └── segredos.sh       # bloqueia commit com segredo no stage
+```
+
+Testes no package, fora do `$HOME`:
+```
+tests/
+├── comum.bash           # HOME, gitconfig e segredos falsos temporários
+└── segredos.bats
 ```
 
 ### Configuração
@@ -127,14 +134,29 @@ todos os hooks do evento mesmo que um falhe e só depois aborta o commit.
 #### `segredos` (pre-commit)
 
 Olha só as linhas **adicionadas** no stage. Usa o
-[gitleaks](https://github.com/gitleaks/gitleaks) se estiver instalado
-(`go install github.com/zricethezav/gitleaks/v8@latest`); sem ele, ou se ele
-falhar, usa uma lista curta de padrões em shell (chave privada, tokens da AWS,
-GitHub, GitLab e Slack, JWT, URL com senha e senha entre aspas). Nenhum dos dois
-exibe o valor encontrado.
+[betterleaks](https://github.com/betterleaks/betterleaks) (com `jq`) se estiver
+instalado (`go install github.com/betterleaks/betterleaks/v2@latest`); sem ele,
+ou se ele falhar, usa uma lista curta de padrões em shell (chave privada, tokens
+da AWS, GitHub, GitLab e Slack, JWT, URL com senha e senha entre aspas). Nenhum
+dos dois exibe o valor encontrado: a saída lista só arquivo, linha e motivo (a
+descrição da regra, no betterleaks; o nome da regra, na checagem em shell). A
+validação do segredo junto ao provedor fica desligada: nada sai da máquina.
 
-Falso positivo: acrescente o comentário `gitleaks:allow` na linha. Para
-desligar a checagem num repositório:
+```
+[segredos] ERRO  possível segredo no stage
+    config.js:1   Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
+
+hint: tire do stage com 'git restore --staged <arquivo>'
+hint: falso positivo? desligue neste repo com 'git config hook.segredos.enabled false'
+```
+
+As mensagens só têm cores quando a saída é um terminal e a variável `NO_COLOR`
+não está definida.
+
+Comentários de liberação na linha (`betterleaks:allow`, `gitleaks:allow`) são
+ignorados de propósito (`--no-allow-signatures`): um agente não consegue
+liberar o próprio segredo escrevendo um comentário. Para um falso positivo,
+desligue a checagem só naquele repositório:
 
 ```bash
 git config --local hook.segredos.enabled false
@@ -154,7 +176,7 @@ um gitconfig temporários, sem tocar na configuração da máquina:
 
 ```bash
 bats ~/.dotfiles/git/tests
-shellcheck -x ~/.dotfiles/git/.config/git/checks/*.sh
+shellcheck -x ~/.dotfiles/git/.config/git/checks/*.sh ~/.dotfiles/git/tests/*
 ```
 
 ### Referencias
