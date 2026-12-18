@@ -12,6 +12,7 @@ Configuração centralizada em `~/.config/git/`:
 └── checks/
     ├── lib.sh            # funções comuns às checagens
     ├── segredos.sh       # bloqueia commit com segredo no stage
+    ├── segredos-msg.sh   # bloqueia commit com segredo na mensagem
     └── segredos-push.sh  # bloqueia push de commit com segredo
 ```
 
@@ -20,6 +21,7 @@ Testes no package, fora do `$HOME`:
 tests/
 ├── comum.bash           # HOME, gitconfig e segredos falsos temporários
 ├── segredos.bats
+├── segredos-msg.bats
 └── segredos-push.bats
 ```
 
@@ -164,6 +166,34 @@ desligue a checagem só naquele repositório:
 git config --local hook.segredos.enabled false
 ```
 
+#### `segredos-msg` (commit-msg)
+
+Varre a mensagem do commit, que vai para o remoto e que o pre-commit não vê.
+Roda depois do editor (ou do `-m`) e antes de o commit ser criado: se bloquear,
+nada entra no histórico. Vale também para `--amend` e commits de merge. Usa o
+betterleaks (`betterleaks stdin`) com as mesmas opções; sem ele, a mesma lista
+de padrões em shell.
+
+```
+[segredos-msg] ERRO  possível segredo na mensagem do commit
+    (mensagem):3   Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
+
+hint: corrija e refaça com 'git commit -e -F .git/COMMIT_EDITMSG'
+hint: falso positivo? desligue neste repo com 'git config hook.segredos-msg.enabled false'
+```
+
+A linha é contada no arquivo da mensagem. As linhas de comentário também são
+varridas, porque com `-m` elas são gravadas no commit. Com `git commit -v`, o
+diff abaixo da linha de tesoura (`>8`) fica de fora: ele não entra no commit.
+
+O texto bloqueado continua em `.git/COMMIT_EDITMSG` até o próximo commit; não
+sai da máquina. Como o pre-commit, é pulado por `--no-verify`; o
+`segredos-push` varre de novo as mensagens no push.
+
+```bash
+git config --local hook.segredos-msg.enabled false
+```
+
 #### `segredos-push` (pre-push)
 
 O pre-commit pode ser pulado (`git commit --no-verify`, outra ferramenta que
@@ -177,7 +207,8 @@ a cada commit. Apagar uma branch remota não é verificado.
 A mensagem de cada commit também é varrida, porque ela vai para o remoto
 (`--include=commit-messages`; o padrão do betterleaks só varre o conteúdo). O
 achado aparece como `(mensagem):<linha>`, com a linha contada dentro da
-mensagem. O pre-commit não vê a mensagem, que ainda não existe quando ele roda.
+mensagem. O pre-commit não vê a mensagem, que ainda não existe quando ele roda;
+quem a verifica antes do commit é o `segredos-msg`.
 
 ```
 [segredos-push] ERRO  possível segredo nos commits a enviar
@@ -211,6 +242,7 @@ git config --local hook.segredos-push.enabled false
 
 ```bash
 git hook list --show-scope pre-commit   # hooks ativos no repo atual
+git hook list --show-scope commit-msg
 git hook list --show-scope pre-push
 git hook run pre-commit                 # roda os hooks sem fazer commit
 ```
