@@ -192,6 +192,19 @@ EOF
   [ "$status" -eq 0 ]
 }
 
+@test "shell: linha com tabulação e atribuição := do Go bloqueiam" {
+  sem_betterleaks
+  primeiro_commit
+  printf 'func x() {\n\tsenha = "%s"\n\tsenha := "%s"\n\tt\t:= "%s"\n}\n' \
+    "$(aleatorio 12)" "$(aleatorio 12)" "$(token_github)" > a.go
+  git add a.go
+  run git commit -m teste
+  [ "$status" -ne 0 ]
+  achou "a.go:2" senha-literal
+  achou "a.go:3" senha-literal
+  achou "a.go:4" github-token
+}
+
 @test "referência a variável e marcador entre < > não bloqueiam" {
   primeiro_commit
   cat > a.sh <<'EOF'

@@ -65,7 +65,7 @@ REGRAS=(
   slack-token c . "xox[abprs]-[A-Za-z0-9-]{10,}"
   jwt c . "eyJ[A-Za-z0-9_-]{10,}[.]eyJ[A-Za-z0-9_-]{10,}[.]"
   url-com-senha c . "[A-Za-z][A-Za-z0-9+.-]*://[^/:@[:space:]]+:[^/@[:space:]\${<][^/@[:space:]]*@"
-  senha-literal i . "(password|passwd|senha|secret|token|api_?key)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]\${<][^\"'[:space:]]{7,}"
+  senha-literal i . "(password|passwd|senha|secret|token|api_?key)[\"']?[[:space:]]*[:=]+[[:space:]]*[\"'][^\"'[:space:]\${<][^\"'[:space:]]{7,}"
   # Sem aspas, só em arquivo de configuração: em código seria uma atribuição
   # qualquer.
   senha-config i "$CONFIG" "^[[:space:]]*(-[[:space:]]+)?[a-z0-9_.-]*senha[[:space:]]*[:=][[:space:]]*[^[:space:]\"'\${<#][^[:space:]]{7,}[[:space:]]*(#.*)?$"
@@ -92,7 +92,10 @@ varrer_regras() {
     encontrados+=$(printf '%s\n' "$entrada" | awk -F'\t' \
       -v nome="${REGRAS[i]}" -v caixa="${REGRAS[i+1]}" -v onde="${REGRAS[i+2]}" -v re="${REGRAS[i+3]}" '
       {
-        texto = (caixa == "i") ? tolower($3) : $3
+        # Não usa $3: o conteúdo pode ter tabulações, como todo código Go.
+        texto = $0
+        sub(/^[^\t]*\t[^\t]*\t/, "", texto)
+        if (caixa == "i") texto = tolower(texto)
         if ($1 ~ onde && texto ~ re) print $1 "\t" $2 "\t" nome
       }')$'\n'
   done
