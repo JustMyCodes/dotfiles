@@ -94,6 +94,14 @@ nada_commitado() { [ "$(git rev-parse HEAD)" = "$ANTES" ]; }
   nada_commitado
 }
 
+@test "junta: senha em português na mensagem bloqueia com o betterleaks" {
+  precisa_betterleaks
+  run git commit -m "feat: algo" -m "senha: '$(aleatorio 12)'"
+  [ "$status" -ne 0 ]
+  achou "(mensagem):3" senha-literal
+  nada_commitado
+}
+
 # Um agente lê a saída do hook: ela não pode ensinar o comando que o desliga.
 @test "a dica de falso positivo não mostra como desligar a checagem da mensagem" {
   run git commit -m "feat: algo" -m "token $TOK"

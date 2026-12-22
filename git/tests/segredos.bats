@@ -143,6 +143,68 @@ EOF
   [ "$status" -eq 0 ]
 }
 
+# ─── As duas checagens juntas ────────────────────────────────────────
+
+@test "junta: senha em português, que o betterleaks não reconhece, bloqueia" {
+  precisa_betterleaks
+  primeiro_commit
+  valor=$(aleatorio 12)
+  echo "String senha = \"$valor\";" > A.java
+  git add A.java
+  run git commit -m teste
+  [ "$status" -ne 0 ]
+  achou "A.java:1" senha-literal
+  [[ "$output" != *"$valor"* ]]
+}
+
+@test "junta: lista os achados das duas, sem repetir a mesma linha" {
+  precisa_betterleaks
+  primeiro_commit
+  echo "t = \"$(token_github)\"" > "configuração.py"
+  echo "String senha = \"$(aleatorio 12)\";" > A.java
+  git add -A
+  run git commit -m teste
+  [ "$status" -ne 0 ]
+  achou "A.java:1" senha-literal
+  achou "configuração.py:1" "Uncovered a GitHub Personal Access Token"
+  [ "$(printf '%s\n' "$output" | grep -c '^    ')" -eq 2 ]
+}
+
+@test "senha sem aspas em arquivo de configuração bloqueia" {
+  primeiro_commit
+  echo "db.senha=$(aleatorio 12)" > a.properties
+  printf 'banco:\n  senha: %s  # local\n' "$(aleatorio 12)" > b.yaml
+  git add -A
+  run git commit -m teste
+  [ "$status" -ne 0 ]
+  achou "a.properties:1" senha-config
+  achou "b.yaml:2" senha-config
+}
+
+@test "senha sem aspas: referência a variável e código não bloqueiam" {
+  primeiro_commit
+  # shellcheck disable=SC2016  # o ${...} é o texto do arquivo
+  printf 'db.senha=${DB_SENHA_LOCAL}\nsenha=\n' > a.properties
+  echo 'senha: {{ .Values.senhaBanco }}' > b.yaml
+  echo 'senha = obterSenhaDoCofre()' > c.py
+  git add -A
+  run git commit -m teste
+  [ "$status" -eq 0 ]
+}
+
+@test "referência a variável e marcador entre < > não bloqueiam" {
+  primeiro_commit
+  cat > a.sh <<'EOF'
+TOKEN="$GITLAB_TOKEN_CI"
+SENHA="${SENHA_DO_BANCO}"
+git clone "https://oauth2:${GITLAB_TOKEN}@gitlab.exemplo.com/x.git"
+# DB_URL=postgres://<USUARIO>:<SENHA>@banco:5432/x
+EOF
+  git add a.sh
+  run git commit -m teste
+  [ "$status" -eq 0 ]
+}
+
 # ─── Comportamentos gerais ───────────────────────────────────────────
 
 # Um agente lê a saída do hook: ela não pode ensinar o comando que o desliga.

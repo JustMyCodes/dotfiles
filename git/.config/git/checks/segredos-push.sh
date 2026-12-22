@@ -8,8 +8,8 @@
 # um segredo adicionado num commit e removido no seguinte também bloqueia: ele
 # continua no histórico.
 #
-# Usa o betterleaks (com jq) se estiver instalado; sem ele, ou se ele falhar,
-# usa as REGRAS em shell do lib.sh. Nunca exibe o valor encontrado.
+# Junta os achados do betterleaks (com jq) e das REGRAS em shell do lib.sh. Sem
+# o betterleaks, ou se ele falhar, valem só as REGRAS. Nunca exibe o valor encontrado.
 #
 # Se nem os commits puderem ser lidos, bloqueia: é a última checagem antes de
 # o segredo sair da máquina.
@@ -72,6 +72,7 @@ commits=$(printf '%s' "$commits" | awk 'NF && !visto[$0]++')
 # --include=commit-messages: a mensagem também vai para o remoto, e o padrão
 # do betterleaks só varre o conteúdo. Achado na mensagem vem sem caminho e é
 # mostrado como "(mensagem)", com a linha contada dentro da mensagem.
+achados_betterleaks=""
 com_betterleaks() {
   local relatorio rc lista
   relatorio=$(printf '%s\n' "$commits" |
@@ -81,9 +82,9 @@ com_betterleaks() {
       --exit-code 2 --jsonl --output -)
   rc=$?
   case $rc in
-    0) exit 0 ;;
+    0) return ;;
     2) ;;
-    *) aviso "betterleaks falhou (código $rc); usando a checagem em shell."
+    *) aviso "betterleaks falhou (código $rc); só a checagem em shell."
        return ;;
   esac
   lista=$(printf '%s\n' "$relatorio" | jq -r 'select(.finding) | .finding
@@ -92,25 +93,25 @@ com_betterleaks() {
            else .location.path // "?" end),
        .location.start_line, (.description // .rule_id)]
     | @tsv') || {
-    aviso "não foi possível ler o relatório do betterleaks; usando a checagem em shell."
+    aviso "não foi possível ler o relatório do betterleaks; só a checagem em shell."
     return
   }
-  bloquear "$(printf '%s\n' "$lista" | sort -t$'\t' -k1,1 -k2,2n -u)"
+  achados_betterleaks=$lista
 }
 
 if tem betterleaks && tem jq; then
   com_betterleaks
 elif tem betterleaks; then
-  aviso "jq não instalado; usando a checagem em shell, que detecta menos."
+  aviso "jq não instalado; só a checagem em shell, que detecta menos."
 else
-  aviso "betterleaks não instalado; usando a checagem em shell, que detecta menos."
+  aviso "betterleaks não instalado; só a checagem em shell, que detecta menos."
 fi
 
-# ─── Checagem em shell (REGRAS e funções no lib.sh) ──────────────────
+# ─── Checagem em shell, sempre (REGRAS e funções no lib.sh) ──────────
 
 encontrados=""
 while read -r c; do
-  curto=$(git rev-parse --short "$c") || curto=${c:0:7}
+  curto=${c:0:7}  # mesmo tamanho usado acima, para juntar os achados
   # Linhas adicionadas no commit e linhas da mensagem ("(mensagem)", linha).
   if ! do_commit=$( {
       git -c core.quotePath=false show --format= -U0 --no-color \
@@ -125,7 +126,7 @@ while read -r c; do
   [ -z "$do_commit" ] ||
     encontrados+=$(printf '%s\n' "$do_commit" | sed "s/^/$curto /")$'\n'
 done <<<"$commits"
-encontrados=$(printf '%s' "$encontrados" | sed '/^$/d')
+encontrados=$(printf '%s\n' "$achados_betterleaks" "$encontrados" | juntar_achados)
 
 [ -z "$encontrados" ] || bloquear "$encontrados"
 exit 0

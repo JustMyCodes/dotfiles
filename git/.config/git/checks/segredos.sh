@@ -2,9 +2,9 @@
 # pre-commit: bloqueia o commit se alguma linha adicionada no stage parece
 # conter um segredo (token, chave privada, senha em URL...).
 #
-# Usa o betterleaks (com jq) se estiver instalado. Sem ele, ou se ele falhar,
-# cai para uma lista curta de padrões em shell, que detecta menos. Nenhum dos
-# dois exibe o valor encontrado: a saída lista só arquivo, linha e regra.
+# Junta os achados do betterleaks (com jq) e de uma lista curta de padrões em
+# shell. Sem o betterleaks, ou se ele falhar, vale só a lista. Nenhum dos dois
+# exibe o valor encontrado: a saída lista só arquivo, linha e regra.
 #
 # Comentários de liberação ("betterleaks:allow", "gitleaks:allow") são
 # ignorados de propósito. Falso positivo: desligue a checagem só naquele repo:
@@ -24,6 +24,7 @@ bloquear() {
   exit 1
 }
 
+achados_betterleaks=""
 if tem betterleaks && tem jq; then
   # Opções do git diff conforme a documentação do betterleaks: sem helpers de
   # diff do repo, sem cor e com prefixos fixos para os caminhos saírem certos.
@@ -32,9 +33,9 @@ if tem betterleaks && tem jq; then
   # O jq devolve só arquivo, linha e a descrição da regra, nunca o valor.
   com_betterleaks() {
     local diff relatorio rc lista
-    diff=$(git diff --cached --no-ext-diff --no-textconv --no-color \
+    diff=$(git -c core.quotePath=false diff --cached --no-ext-diff --no-textconv --no-color \
       --src-prefix=a/ --dst-prefix=b/) || {
-      aviso "não foi possível ler o diff do stage; usando a checagem em shell."
+      aviso "não foi possível ler o diff do stage para o betterleaks."
       return
     }
     [ -n "$diff" ] || exit 0
@@ -44,37 +45,39 @@ if tem betterleaks && tem jq; then
         --exit-code 2 --jsonl --output -)
     rc=$?
     case $rc in
-      0) exit 0 ;;
+      0) return ;;
       2) ;;
-      *) aviso "betterleaks falhou (código $rc); usando a checagem em shell."
+      *) aviso "betterleaks falhou (código $rc); só a checagem em shell."
          return ;;
     esac
     lista=$(printf '%s\n' "$relatorio" | jq -r 'select(.finding) | .finding
       | [.location.path, .location.start_line, (.description // .rule_id)]
       | @tsv') || {
-      aviso "não foi possível ler o relatório do betterleaks; usando a checagem em shell."
+      aviso "não foi possível ler o relatório do betterleaks; só a checagem em shell."
       return
     }
-    bloquear "$(printf '%s\n' "$lista" | sort -t$'\t' -k1,1 -k2,2n -u)"
+    achados_betterleaks=$lista
   }
   com_betterleaks
 elif tem betterleaks; then
-  aviso "jq não instalado; usando a checagem em shell, que detecta menos."
+  aviso "jq não instalado; só a checagem em shell, que detecta menos."
 else
-  aviso "betterleaks não instalado; usando a checagem em shell, que detecta menos."
+  aviso "betterleaks não instalado; só a checagem em shell, que detecta menos."
 fi
 
-# ─── Checagem em shell (REGRAS e funções no lib.sh) ──────────────────
+# ─── Checagem em shell, sempre (REGRAS e funções no lib.sh) ──────────
 
 if ! adicionadas=$(git -c core.quotePath=false diff --cached -U0 --no-color \
     --no-ext-diff --diff-filter=ACMR --src-prefix=a/ --dst-prefix=b/ |
     linhas_adicionadas); then
-  aviso "não foi possível ler o diff do stage; checagem pulada."
-  exit 0
+  aviso "não foi possível ler o diff do stage; checagem em shell pulada."
+  adicionadas=""
 fi
-[ -n "$adicionadas" ] || exit 0
 
-encontrados=$(printf '%s\n' "$adicionadas" | varrer_regras)
+encontrados=$( {
+    printf '%s\n' "$achados_betterleaks"
+    printf '%s\n' "$adicionadas" | varrer_regras
+  } | juntar_achados)
 
 [ -z "$encontrados" ] || bloquear "$encontrados"
 exit 0

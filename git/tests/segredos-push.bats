@@ -248,3 +248,18 @@ checar_push() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"não foi possível ler o commit $(git rev-parse --short HEAD)"* ]]
 }
+
+@test "18. junta: senha em português bloqueia o push e a mesma linha não se repete" {
+  precisa_betterleaks
+  base_no_remoto
+  commit_com_segredo a.py
+  primeiro=$SHA
+  echo "String senha = \"$(aleatorio 12)\";" > A.java
+  git add A.java
+  git commit -q --no-verify -m "com senha"
+  run git push origin main
+  [ "$status" -ne 0 ]
+  achou "$primeiro a.py:1" "$GITHUB"
+  achou "$(git rev-parse --short HEAD) A.java:1" senha-literal
+  [ "$(printf '%s\n' "$output" | grep -c '^    ')" -eq 2 ]
+}

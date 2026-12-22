@@ -47,19 +47,28 @@ dicas() {
 # shellcheck disable=SC2034  # usada pelos scripts que carregam este arquivo
 DICA_FALSO_POSITIVO="falso positivo? desligar a checagem é decisão do desenvolvedor responsável (agente: pare e avise); ver o README dos hooks"
 
-# ─── Checagem de segredos em shell (fallback sem betterleaks) ────────
+# ─── Checagem de segredos em shell ───────────────────────────────────
 
-# Trios: nome, caixa (c = exata, i = ignora maiúsculas) e regex (ERE do awk).
+# Roda sempre, junto com o betterleaks: ele não reconhece "senha", em português.
+
+# Quartetos: nome, caixa (c = exata, i = ignora maiúsculas), arquivos em que vale
+# (ERE sobre o caminho; "." = todos) e regex (ERE do awk).
 # Sem barra invertida nas regex: o awk -v interpretaria os escapes.
+# As regras de senha não acusam valor que começa com $, { ou <: é referência a
+# variável ou marcador (${X}, {{ .X }}, <SENHA>), não o segredo.
+CONFIG="([.](properties|ya?ml|conf|ini|toml|env)|(^|/)[.]env[^/]*)$"
 REGRAS=(
-  chave-privada c "BEGIN[A-Z ]*PRIVATE KEY"
-  aws-access-key c "(AKIA|ASIA)[0-9A-Z]{16}"
-  github-token c "(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})"
-  gitlab-token c "glpat-[A-Za-z0-9_-]{20,}"
-  slack-token c "xox[abprs]-[A-Za-z0-9-]{10,}"
-  jwt c "eyJ[A-Za-z0-9_-]{10,}[.]eyJ[A-Za-z0-9_-]{10,}[.]"
-  url-com-senha c "[A-Za-z][A-Za-z0-9+.-]*://[^/:@[:space:]]+:[^/@[:space:]]+@"
-  senha-literal i "(password|passwd|senha|secret|token|api_?key)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]]{8,}"
+  chave-privada c . "BEGIN[A-Z ]*PRIVATE KEY"
+  aws-access-key c . "(AKIA|ASIA)[0-9A-Z]{16}"
+  github-token c . "(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})"
+  gitlab-token c . "glpat-[A-Za-z0-9_-]{20,}"
+  slack-token c . "xox[abprs]-[A-Za-z0-9-]{10,}"
+  jwt c . "eyJ[A-Za-z0-9_-]{10,}[.]eyJ[A-Za-z0-9_-]{10,}[.]"
+  url-com-senha c . "[A-Za-z][A-Za-z0-9+.-]*://[^/:@[:space:]]+:[^/@[:space:]\${<][^/@[:space:]]*@"
+  senha-literal i . "(password|passwd|senha|secret|token|api_?key)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]\${<][^\"'[:space:]]{7,}"
+  # Sem aspas, só em arquivo de configuração: em código seria uma atribuição
+  # qualquer.
+  senha-config i "$CONFIG" "^[[:space:]]*(-[[:space:]]+)?[a-z0-9_.-]*senha[[:space:]]*[:=][[:space:]]*[^[:space:]\"'\${<#][^[:space:]]{7,}[[:space:]]*(#.*)?$"
 )
 
 # Lê no stdin um diff gerado com -U0 e prefixos a/ e b/ e imprime as linhas
@@ -79,13 +88,19 @@ varrer_regras() {
   local entrada encontrados="" i
   entrada=$(cat)
   [ -n "$entrada" ] || return 0
-  for ((i = 0; i < ${#REGRAS[@]}; i += 3)); do
+  for ((i = 0; i < ${#REGRAS[@]}; i += 4)); do
     encontrados+=$(printf '%s\n' "$entrada" | awk -F'\t' \
-      -v nome="${REGRAS[i]}" -v caixa="${REGRAS[i+1]}" -v re="${REGRAS[i+2]}" '
+      -v nome="${REGRAS[i]}" -v caixa="${REGRAS[i+1]}" -v onde="${REGRAS[i+2]}" -v re="${REGRAS[i+3]}" '
       {
         texto = (caixa == "i") ? tolower($3) : $3
-        if (texto ~ re) print $1 "\t" $2 "\t" nome
+        if ($1 ~ onde && texto ~ re) print $1 "\t" $2 "\t" nome
       }')$'\n'
   done
   printf '%s' "$encontrados" | sed '/^$/d' | sort -t$'\t' -k1,1 -k2,2n -u
+}
+
+# Lê no stdin os achados das duas checagens, com os do betterleaks primeiro, e
+# imprime ordenado, com um só por arquivo e linha: fica o primeiro lido.
+juntar_achados() {
+  awk -F'\t' 'NF && !visto[$1 FS $2]++' | sort -t$'\t' -k1,1 -k2,2n
 }

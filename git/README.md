@@ -138,12 +138,19 @@ roda todos os hooks do evento mesmo que um falhe e só depois aborta o commit.
 
 #### `segredos` (pre-commit)
 
-Olha só as linhas **adicionadas** no stage. Usa o
-[betterleaks](https://github.com/betterleaks/betterleaks) (com `jq`) se estiver
-instalado (`go install github.com/betterleaks/betterleaks/v2@latest`); sem ele,
-ou se ele falhar, usa uma lista curta de padrões em shell (chave privada, tokens
-da AWS, GitHub, GitLab e Slack, JWT, URL com senha e senha entre aspas). Nenhum
-dos dois exibe o valor encontrado: a saída lista só arquivo, linha e motivo (a
+Olha só as linhas **adicionadas** no stage. Junta os achados de duas checagens:
+
+- o [betterleaks](https://github.com/betterleaks/betterleaks) (com `jq`), se
+  estiver instalado (`go install github.com/betterleaks/betterleaks/v2@latest`);
+- uma lista curta de padrões em shell, que roda sempre: chave privada, tokens da
+  AWS, GitHub, GitLab e Slack, JWT, URL com senha, senha entre aspas e, em
+  arquivos de configuração, `senha` sem aspas. O betterleaks não reconhece
+  `senha`, em português.
+
+As regras de senha não acusam valor que começa com `$`, `{` ou `<`, porque é
+referência a variável ou marcador. Não detectam o nome e o valor em linhas
+separadas (`name:` e `value:` do Helm) nem arquivo binário, como `.pfx`. Nenhuma
+das duas exibe o valor encontrado: a saída lista só arquivo, linha e motivo (a
 descrição da regra, no betterleaks; o nome da regra, na checagem em shell). A
 validação do segredo junto ao provedor fica desligada: nada sai da máquina.
 
@@ -173,9 +180,9 @@ git config --local hook.segredos.enabled false
 
 Varre a mensagem do commit, que vai para o remoto e que o pre-commit não vê.
 Roda depois do editor (ou do `-m`) e antes de o commit ser criado: se bloquear,
-nada entra no histórico. Vale também para `--amend` e commits de merge. Usa o
-betterleaks (`betterleaks stdin`) com as mesmas opções; sem ele, a mesma lista
-de padrões em shell.
+nada entra no histórico. Vale também para `--amend` e commits de merge. Junta
+o betterleaks (`betterleaks stdin`), com as mesmas opções, e a mesma lista de
+padrões em shell.
 
 ```
 [segredos-msg] ERRO  possível segredo na mensagem do commit
@@ -203,9 +210,8 @@ O pre-commit pode ser pulado (`git commit --no-verify`, outra ferramenta que
 faz commits). Por isso o push varre de novo, **commit a commit**, tudo o que o
 remoto ainda não tem: os commits que não estão em nenhuma branch conhecida
 daquele remoto (`refs/remotes/<remoto>/*`) nem na ponta que está sendo
-atualizada. Usa o betterleaks (`betterleaks git`) com as mesmas opções do
-pre-commit; sem ele, ou se ele falhar, aplica a mesma lista de padrões em shell
-a cada commit. Apagar uma branch remota não é verificado.
+atualizada. Junta o betterleaks (`betterleaks git`), com as mesmas opções do
+pre-commit, e a mesma lista de padrões em shell, aplicada a cada commit. Apagar uma branch remota não é verificado.
 
 A mensagem de cada commit também é varrida, porque ela vai para o remoto
 (`--include=commit-messages`; o padrão do betterleaks só varre o conteúdo). O
