@@ -13,7 +13,8 @@ Configuração centralizada em `~/.config/git/`:
     ├── lib.sh            # funções comuns às checagens
     ├── segredos.sh       # bloqueia commit com segredo no stage
     ├── segredos-msg.sh   # bloqueia commit com segredo na mensagem
-    └── segredos-push.sh  # bloqueia push de commit com segredo
+    ├── segredos-push.sh  # bloqueia push de commit com segredo
+    └── termos-push.sh    # bloqueia push de termo interno para destino externo
 ```
 
 Testes no package, fora do `$HOME`:
@@ -22,7 +23,8 @@ tests/
 ├── comum.bash           # HOME, gitconfig e segredos falsos temporários
 ├── segredos.bats
 ├── segredos-msg.bats
-└── segredos-push.bats
+├── segredos-push.bats
+└── termos-push.bats
 ```
 
 ### Configuração
@@ -245,6 +247,48 @@ Para desligar num repositório:
 
 ```bash
 git config --local hook.segredos-push.enabled false
+```
+
+#### `termos-push` (pre-push)
+
+Impede que termos internos (nomes de sistemas, endereços, e-mails) saiam para um
+remoto fora dos destinos internos. As listas ficam fora deste repositório, porque
+elas próprias revelariam os termos:
+
+```
+~/.config/termos-internos/
+├── termos      # uma expressão regular (ERE do awk) por linha, em minúsculas
+└── destinos    # um host interno por linha; para eles, nada é verificado
+```
+
+Linha que começa com `#` é comentário. A pasta pode ser um link para um
+repositório privado.
+
+Em cada commit que o remoto ainda não tem, varre as linhas adicionadas, os nomes
+de arquivo, a mensagem, o autor e o committer. Nos merges, olha o que foi escrito
+na resolução de conflito. Varre também o nome da branch e a mensagem de tag
+anotada.
+
+```
+[termos-push] ERRO  termo interno a caminho de um destino externo (github.com)
+    3b1e0d2 (mensagem):1   termo interno (acmecorp)
+    9f4c556 a.go:12        termo interno (acme.intra)
+```
+
+Na dúvida, bloqueia: sem a lista `termos`, nada sai para destino externo, e
+destino não reconhecido é tratado como externo. Numa máquina sem termos internos,
+crie a lista vazia: o hook avisa e deixa passar.
+
+Limites:
+
+- Arquivo binário (imagem, PDF) não é lido.
+- Só cobre o envio pelo git: não vale para gist, issue ou texto colado num site.
+- O que já está no remoto não é verificado.
+
+Para desligar num repositório:
+
+```bash
+git config --local hook.termos-push.enabled false
 ```
 
 #### Comandos úteis

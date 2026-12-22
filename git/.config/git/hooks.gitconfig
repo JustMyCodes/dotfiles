@@ -21,3 +21,7 @@
 [hook "segredos-push"]
 	event = pre-push
 	command = ~/.config/git/checks/segredos-push.sh
+
+[hook "termos-push"]
+	event = pre-push
+	command = ~/.config/git/checks/termos-push.sh

@@ -21,6 +21,12 @@ preparar_ambiente() {
   # shellcheck disable=SC2088  # o til é expandido pelo git, não pelo shell
   git config --global include.path "~/.config/git/hooks.gitconfig"
 
+  # Listas do termos-push: sem elas, todo envio seria bloqueado.
+  LISTAS="$HOME/.config/termos-internos"
+  mkdir -p "$LISTAS"
+  printf '# comentário\n\nacmecorp\nacme\\.intra\n' > "$LISTAS/termos"
+  printf '# comentário\ngit.acme.intra\n' > "$LISTAS/destinos"
+
   REPO="$BATS_TEST_TMPDIR/repo"
   git init -q "$REPO"
   cd "$REPO" || return 1

@@ -214,7 +214,7 @@ commit_com_segredo_na_mensagem() {
   { printf '[hook "consome"]\n\tevent = pre-push\n\tcommand = %s\n' "$consome"
     cat "$GIT_CONFIG_GLOBAL"; } > "$BATS_TEST_TMPDIR/gc"
   mv "$BATS_TEST_TMPDIR/gc" "$GIT_CONFIG_GLOBAL"
-  [ "$(git hook list pre-push)" = $'consome\nsegredos-push' ]
+  [ "$(git hook list pre-push)" = $'consome\nsegredos-push\ntermos-push' ]
   base_no_remoto
   commit_com_segredo
   run git push origin main
