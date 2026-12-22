@@ -3,6 +3,7 @@
 #
 # Regra das checagens: ferramenta ausente ou erro do ambiente -> aviso e segue;
 # checagem que rodou e encontrou problema -> bloqueia (exit 1).
+# Exceção: o segredos-push bloqueia se não conseguir ler os commits a enviar.
 
 # Prefixo das mensagens: nome do script sem extensão (ex.: "segredos").
 CHECAGEM=$(basename "$0" .sh)
@@ -40,6 +41,11 @@ dicas() {
     printf '%shint:%s %s\n' "$C_AVISO" "$C_FIM" "$d" >&2
   done
 }
+
+# Um agente lê esta saída: a dica não mostra o comando que desliga a checagem.
+# Ele está no README e no cabeçalho de cada script.
+# shellcheck disable=SC2034  # usada pelos scripts que carregam este arquivo
+DICA_FALSO_POSITIVO="falso positivo? desligar a checagem é decisão do desenvolvedor responsável (agente: pare e avise); ver o README dos hooks"
 
 # ─── Checagem de segredos em shell (fallback sem betterleaks) ────────
 

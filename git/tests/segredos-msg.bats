@@ -94,6 +94,14 @@ nada_commitado() { [ "$(git rev-parse HEAD)" = "$ANTES" ]; }
   nada_commitado
 }
 
+# Um agente lê a saída do hook: ela não pode ensinar o comando que o desliga.
+@test "a dica de falso positivo não mostra como desligar a checagem da mensagem" {
+  run git commit -m "feat: algo" -m "token $TOK"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"decisão do desenvolvedor responsável"* ]]
+  [[ "$output" != *"enabled"* ]]
+}
+
 @test "hook.segredos-msg.enabled=false desliga a checagem no repo" {
   git config --local hook.segredos-msg.enabled false
   run git commit -m "feat: algo" -m "token $TOK"

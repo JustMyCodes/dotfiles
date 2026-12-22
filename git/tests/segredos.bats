@@ -145,6 +145,17 @@ EOF
 
 # ─── Comportamentos gerais ───────────────────────────────────────────
 
+# Um agente lê a saída do hook: ela não pode ensinar o comando que o desliga.
+@test "a dica de falso positivo não mostra como desligar a checagem" {
+  primeiro_commit
+  echo "t = \"$(token_github)\"" > a.py
+  git add a.py
+  run git commit -m teste
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"decisão do desenvolvedor responsável"* ]]
+  [[ "$output" != *"enabled"* ]]
+}
+
 @test "só o que está staged conta" {
   primeiro_commit
   echo "texto comum" > a.txt

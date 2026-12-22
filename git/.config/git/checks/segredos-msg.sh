@@ -24,7 +24,7 @@ bloquear() {
   printf '%s\n' "$1" | achados
   dicas \
     "corrija e refaça com 'git commit -e -F $arquivo'" \
-    "falso positivo? desligue neste repo com 'git config hook.segredos-msg.enabled false'"
+    "$DICA_FALSO_POSITIVO"
   exit 1
 }
 

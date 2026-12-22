@@ -11,6 +11,9 @@
 # Usa o betterleaks (com jq) se estiver instalado; sem ele, ou se ele falhar,
 # usa as REGRAS em shell do lib.sh. Nunca exibe o valor encontrado.
 #
+# Se nem os commits puderem ser lidos, bloqueia: é a última checagem antes de
+# o segredo sair da máquina.
+#
 # Falso positivo: desligue a checagem só naquele repo:
 #   git config --local hook.segredos-push.enabled false
 
@@ -30,7 +33,7 @@ bloquear() {
   dicas \
     "o segredo continua no histórico mesmo que um commit seguinte o remova: reescreva o commit indicado (ex.: git rebase -i)" \
     "se o segredo já foi exposto em algum lugar, revogue-o" \
-    "falso positivo? desligue neste repo com 'git config hook.segredos-push.enabled false'"
+    "$DICA_FALSO_POSITIVO"
   exit 1
 }
 
@@ -53,8 +56,8 @@ while read -r _ sha_local _ sha_remoto; do
     excluir+=("$sha_remoto")
   fi
   if ! lista=$(git rev-list --reverse --no-merges "$sha_local" --not "${excluir[@]}"); then
-    aviso "não foi possível listar os commits a enviar; checagem pulada."
-    exit 0
+    erro "não foi possível listar os commits a enviar; push bloqueado."
+    exit 1
   fi
   commits+=$lista$'\n'
 done
@@ -116,8 +119,8 @@ while read -r c; do
       git log -1 --format=%B "$c" |
         awk -v OFS='\t' '{ print "(mensagem)", NR, $0 }'
     } | varrer_regras); then
-    aviso "não foi possível ler o commit $curto; checagem pulada."
-    exit 0
+    erro "não foi possível ler o commit $curto; push bloqueado."
+    exit 1
   fi
   [ -z "$do_commit" ] ||
     encontrados+=$(printf '%s\n' "$do_commit" | sed "s/^/$curto /")$'\n'

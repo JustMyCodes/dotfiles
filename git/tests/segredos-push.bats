@@ -129,6 +129,16 @@ base_no_remoto() { primeiro_commit; git push -q origin main; }
   [ "$status" -eq 0 ]
 }
 
+# Um agente lê a saída do hook: ela não pode ensinar o comando que o desliga.
+@test "17. a dica de falso positivo não mostra como desligar a checagem do push" {
+  base_no_remoto
+  commit_com_segredo
+  run git push origin main
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"decisão do desenvolvedor responsável"* ]]
+  [[ "$output" != *"enabled"* ]]
+}
+
 @test "11. merge que traz segredo já enviado não bloqueia" {
   base_no_remoto
   git switch -q -c nova
@@ -211,4 +221,30 @@ commit_com_segredo_na_mensagem() {
   [ "$status" -ne 0 ]
   grep -q "refs/heads/main" "$BATS_TEST_TMPDIR/stdin-consome"
   achou "$SHA a.py:1" "$GITHUB"
+}
+
+# Nos dois casos abaixo o próprio git falharia ao enviar os objetos. Por isso o
+# script é chamado direto, com a entrada que o git daria: assim o teste mede a
+# decisão da checagem, não a do push.
+checar_push() {
+  "$HOME/.config/git/checks/segredos-push.sh" origin "$REMOTO" \
+    <<<"refs/heads/main $1 refs/heads/main $(printf '0%.0s' {1..40})"
+}
+
+@test "15. não conseguir listar os commits bloqueia" {
+  primeiro_commit
+  run checar_push "$(printf '1%.0s' {1..40})"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"não foi possível listar os commits a enviar"* ]]
+}
+
+@test "16. não conseguir ler um commit bloqueia" {
+  sem_betterleaks
+  primeiro_commit
+  # Sem o blob, o commit ainda é listado, mas o conteúdo dele não abre.
+  blob=$(git rev-parse HEAD:leiame)
+  rm -f ".git/objects/${blob:0:2}/${blob:2}"
+  run checar_push "$(git rev-parse HEAD)"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"não foi possível ler o commit $(git rev-parse --short HEAD)"* ]]
 }

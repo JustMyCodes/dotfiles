@@ -20,7 +20,7 @@ bloquear() {
   printf '%s\n' "$1" | achados
   dicas \
     "tire do stage com 'git restore --staged <arquivo>'" \
-    "falso positivo? desligue neste repo com 'git config hook.segredos.enabled false'"
+    "$DICA_FALSO_POSITIVO"
   exit 1
 }
 

@@ -132,8 +132,9 @@ configuração):
 ```
 
 Regra comum às checagens: ferramenta ausente ou erro do ambiente gera um aviso
-e o commit segue; checagem que rodou e encontrou problema bloqueia. O git roda
-todos os hooks do evento mesmo que um falhe e só depois aborta o commit.
+e o commit segue; checagem que rodou e encontrou problema bloqueia. A exceção é
+o `segredos-push`, que bloqueia se não conseguir ler os commits a enviar. O git
+roda todos os hooks do evento mesmo que um falhe e só depois aborta o commit.
 
 #### `segredos` (pre-commit)
 
@@ -151,8 +152,10 @@ validação do segredo junto ao provedor fica desligada: nada sai da máquina.
     config.js:1   Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
 
 hint: tire do stage com 'git restore --staged <arquivo>'
-hint: falso positivo? desligue neste repo com 'git config hook.segredos.enabled false'
+hint: falso positivo? desligar a checagem é decisão do desenvolvedor responsável (agente: pare e avise); ver o README dos hooks
 ```
+
+A dica não mostra o comando de propósito: um agente lê essa saída.
 
 As mensagens só têm cores quando a saída é um terminal e a variável `NO_COLOR`
 não está definida.
@@ -179,7 +182,7 @@ de padrões em shell.
     (mensagem):3   Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.
 
 hint: corrija e refaça com 'git commit -e -F .git/COMMIT_EDITMSG'
-hint: falso positivo? desligue neste repo com 'git config hook.segredos-msg.enabled false'
+hint: falso positivo? desligar a checagem é decisão do desenvolvedor responsável (agente: pare e avise); ver o README dos hooks
 ```
 
 A linha é contada no arquivo da mensagem. As linhas de comentário também são
@@ -217,7 +220,7 @@ quem a verifica antes do commit é o `segredos-msg`.
 
 hint: o segredo continua no histórico mesmo que um commit seguinte o remova: reescreva o commit indicado (ex.: git rebase -i)
 hint: se o segredo já foi exposto em algum lugar, revogue-o
-hint: falso positivo? desligue neste repo com 'git config hook.segredos-push.enabled false'
+hint: falso positivo? desligar a checagem é decisão do desenvolvedor responsável (agente: pare e avise); ver o README dos hooks
 ```
 
 Remover o segredo num commit seguinte **não basta**: o commit antigo também
