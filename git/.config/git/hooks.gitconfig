@@ -21,3 +21,9 @@
 [hook "segredos-push"]
 	event = pre-push
 	command = ~/.config/git/checks/segredos-push.sh
+
+# Um só hook para os dois eventos: desligar vale para o commit e para o push.
+[hook "coautoria"]
+	event = commit-msg
+	event = pre-push
+	command = ~/.config/git/checks/coautoria.sh

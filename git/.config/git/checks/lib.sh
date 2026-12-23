@@ -107,3 +107,34 @@ varrer_regras() {
 juntar_achados() {
   awk -F'\t' 'NF && !visto[$1 FS $2]++' | sort -t$'\t' -k1,1 -k2,2n
 }
+
+# ─── Mensagem de commit e commits a enviar ───────────────────────────
+
+nulo() { [[ $1 =~ ^0+$ ]]; }
+
+# $1: arquivo da mensagem. Imprime o texto até a linha de tesoura do
+# "git commit -v": o diff abaixo dela não entra no commit.
+ler_mensagem() {
+  local cc
+  cc=$(git config core.commentChar 2>/dev/null) || cc="#"
+  [ "$cc" = auto ] && cc="#"
+  awk -v tesoura="$cc ------------------------ >8 ------------------------" \
+    '$0 == tesoura { exit } { print }' "$1"
+}
+
+# $1 e $2: remoto e URL que o git passa ao pre-push; stdin: as refs. Imprime,
+# sem merges e sem repetição, os commits que o remoto ainda não tem.
+commits_a_enviar() {
+  local remoto=$1 url=$2 sha_local sha_remoto lista todos="" excluir
+  while read -r _ sha_local _ sha_remoto; do
+    nulo "$sha_local" && continue  # apagar a ref no remoto: nada a enviar
+    excluir=()
+    [ -n "$remoto" ] && [ "$remoto" != "$url" ] && excluir+=(--remotes="$remoto")
+    if ! nulo "$sha_remoto" && git cat-file -e "$sha_remoto^{commit}" 2>/dev/null; then
+      excluir+=("$sha_remoto")
+    fi
+    lista=$(git rev-list --reverse --no-merges "$sha_local" --not "${excluir[@]}") || return 1
+    todos+=$lista$'\n'
+  done
+  printf '%s' "$todos" | awk 'NF && !visto[$0]++'
+}
